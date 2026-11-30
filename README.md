@@ -205,3 +205,7 @@ the game.
 squaremap, SkinRestorer, Biome Replacer, Terralith, Lithostitched, Lithium, FerriteCore, ModernFix, Clumps.
 
 **Easiest:** use the installer at the top.
+
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). The mods in the modpack list belong to their own authors and keep their own licenses.
