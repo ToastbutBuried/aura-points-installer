@@ -33,7 +33,7 @@ It asks one thing:
 
   ? What do you want to install?
     1  Join the Aura server           36 mods, recommended
-    2  Join the Aura server + extras  47 mods: maps, JEI, Distant Horizons, ...
+    2  Join the Aura server + extras  51 mods: Sodium, Iris, maps, JEI, ...
     3  Only Aura Points, NeoForge     the mod + what it needs, for your own worlds
     4  Only Aura Points, Fabric       the same on Fabric (can't join the server)
   › 1-4, Enter = 1

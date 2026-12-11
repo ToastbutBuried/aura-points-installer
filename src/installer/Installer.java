@@ -97,7 +97,7 @@ public final class Installer {
 		if (pack == null) {
 			pack = new String[]{"join", "extras", "neoforge", "fabric"}[Ui.choose("Install", "What do you want to install?",
 					new String[]{"Join the Aura server", (needed + 1) + " mods, recommended"},
-					new String[]{"Join the Aura server + extras", (all.size() + 1) + " mods: maps, JEI, Distant Horizons, ..."},
+					new String[]{"Join the Aura server + extras", (all.size() + 1) + " mods: Sodium, Iris, maps, JEI, ..."},
 					new String[]{"Only Aura Points, NeoForge", "the mod + what it needs, for your own worlds"},
 					new String[]{"Only Aura Points, Fabric", "the same on Fabric (can't join the server)"}) - 1];
 		} else {

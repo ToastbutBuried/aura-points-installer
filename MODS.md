@@ -53,10 +53,14 @@ Minecraft **1.21.1**, NeoForge **21.1.251**. The installer sets all of this up. 
 | Distant Horizons | `DistantHorizons-3.3.3-1.21.1-fabric-neoforge.jar` |
 | Do a Barrel Roll | `do_a_barrel_roll-neoforge-3.7.3+1.21.jar` |
 | FerriteCore | `ferritecore-7.0.3-neoforge.jar` |
+| Iris Shaders | `iris-neoforge-1.8.14-beta.1+mc1.21.1.jar` |
 | Just Enough Items (JEI) | `jei-1.21.1-neoforge-19.51.0.418.jar` |
 | Lithium | `lithium-neoforge-0.15.4+mc1.21.1.jar` |
 | Lithostitched | `lithostitched-1.8.0-neoforge-21.1.jar` |
 | ModernFix | `modernfix-neoforge-5.27.24+mc1.21.1.jar` |
+| Reese's Sodium Options | `reeses-sodium-options-neoforge-2.2.4+mc1.21.1.jar` |
+| Sodium | `sodium-neoforge-0.8.13+mc1.21.1.jar` |
+| Sodium Extra | `sodium-extra-neoforge-0.9.4+mc1.21.1.jar` |
 | Terralith | `Terralith_1.21.1_v2.6.2_Neoforge.jar` |
 | Xaero's Minimap | `xaerominimap-neoforge-1.21.1-26.6.0.jar` |
 | Xaero's World Map | `xaeroworldmap-neoforge-1.21.1-1.47.0.jar` |
