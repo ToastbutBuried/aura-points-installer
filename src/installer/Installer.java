@@ -98,6 +98,8 @@ public final class Installer {
 					new String[]{"Join the Aura server", (needed + 1) + " mods, recommended"},
 					new String[]{"Join the Aura server + extras", (all.size() + 1) + " mods: maps, JEI, Distant Horizons, ..."},
 					new String[]{"Aura Points on Fabric", "singleplayer, can't join the server"}) - 1];
+		} else {
+			Ui.step("Install", pack);
 		}
 
 		Plan plan;
