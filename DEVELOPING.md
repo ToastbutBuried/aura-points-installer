@@ -28,7 +28,7 @@ that repo. Manifest: `{version, file, url, sha256, loader, minecraft, loader_ver
 ## Installer options
 
 ```
-java -jar aura-installer.jar [--pack join|extras|fabric] [--launcher prism|multimc|modrinth|atlauncher|official|folder]
+java -jar aura-installer.jar [--pack join|extras|neoforge|fabric] [--launcher prism|multimc|modrinth|atlauncher|official|folder]
                              [--name NAME] [--dest DIR] [--yes]
 java -jar aura-installer.jar --server [--dir DIR] [--loader neoforge|fabric] [--ram 4G] [--eula] [--autoupdate no] [--yes]
 tests: --modpack FILE|URL  --latest FOLDER|URL  --debug   build: --list-mods

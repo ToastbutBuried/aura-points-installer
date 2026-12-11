@@ -16,13 +16,14 @@ import java.util.Map;
  * Players: one question (what to install), then it finds the launcher and makes a new instance there.
  *   1) Join the Aura server             - the server's needed mods (modpack-neoforge.json, set "needed")
  *   2) Join the Aura server, with extras - plus the map, JEI, Distant Horizons ... (set "server")
- *   3) Aura Points alone, on Fabric     - Aura Points + what it needs (latest-fabric.json)
+ *   3) Only Aura Points, NeoForge       - Aura Points + what it needs (latest-neoforge.json "requires")
+ *   4) Only Aura Points, Fabric         - the same from latest-fabric.json
  * If there is one launcher it is used; with several it asks which one; with none the mods go into a folder.
  *
  * Servers: --server sets up (or updates) a dedicated server, see {@link ServerSetup}.
  *
  * Options (all optional, for scripts and tests):
- *   --pack join|extras|fabric  --launcher prism|multimc|modrinth|atlauncher|official|folder  --name NAME  --dest DIR
+ *   --pack join|extras|neoforge|fabric  --launcher prism|multimc|modrinth|atlauncher|official|folder  --name NAME  --dest DIR
  *   --server [--dir DIR] [--loader neoforge|fabric] [--ram 4G] [--java PATH] [--eula] [--autoupdate no]
  *   --yes (take every default)  --list-mods (print MODS.md)  --modpack FILE|URL  --latest FOLDER|URL  --debug
  * Java 17+, no dependencies.
@@ -94,26 +95,29 @@ public final class Installer {
 
 		String pack = ARGS.get("pack");
 		if (pack == null) {
-			pack = new String[]{"join", "extras", "fabric"}[Ui.choose("Install", "What do you want to install?",
+			pack = new String[]{"join", "extras", "neoforge", "fabric"}[Ui.choose("Install", "What do you want to install?",
 					new String[]{"Join the Aura server", (needed + 1) + " mods, recommended"},
 					new String[]{"Join the Aura server + extras", (all.size() + 1) + " mods: maps, JEI, Distant Horizons, ..."},
-					new String[]{"Aura Points on Fabric", "singleplayer, can't join the server"}) - 1];
+					new String[]{"Only Aura Points, NeoForge", "the mod + what it needs, for your own worlds"},
+					new String[]{"Only Aura Points, Fabric", "the same on Fabric (can't join the server)"}) - 1];
 		} else {
 			Ui.step("Install", pack);
 		}
 
 		Plan plan;
-		if (pack.equals("fabric")) {
-			Map<String, Object> fab = latest("fabric");
+		if (pack.equals("neoforge") || pack.equals("fabric")) {
+			// the mod alone: Aura Points + its "requires" from latest-<loader>.json
+			Map<String, Object> m = pack.equals("fabric") ? latest("fabric") : neo;
 			List<Map<String, Object>> mods = new ArrayList<>();
-			for (Object o : Json.list(fab.get("requires"))) mods.add(Json.obj(o));
-			plan = new Plan("Aura Points Fabric", new Loader("fabric", Json.str(fab.get("minecraft")), Json.str(fab.get("loader_version"))), mods, fab);
+			for (Object o : Json.list(m.get("requires"))) mods.add(Json.obj(o));
+			plan = new Plan(pack.equals("fabric") ? "Aura Points Fabric" : "Aura Points NeoForge",
+					new Loader(pack, Json.str(m.get("minecraft")), Json.str(m.get("loader_version"))), mods, m);
 		} else if (pack.equals("join") || pack.equals("extras")) {
 			boolean extras = pack.equals("extras");
 			List<Map<String, Object>> mods = all.stream().filter(m -> extras || "needed".equals(m.get("set"))).toList();
 			plan = new Plan("Aura Server", new Loader("neoforge", Json.str(modpack.get("minecraft")), Json.str(modpack.get("neoforge"))), mods, neo);
 		} else {
-			throw new IllegalArgumentException("--pack must be join, extras or fabric");
+			throw new IllegalArgumentException("--pack must be join, extras, neoforge or fabric");
 		}
 		String name = cleanName(ARGS.getOrDefault("name", plan.name()), plan.name());
 

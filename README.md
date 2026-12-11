@@ -1,7 +1,7 @@
 # Aura Points installer
 
 Installs **[Aura Points](https://github.com/ToastbutBuried/aura-points)** - the Aura mod for Minecraft 1.21.1 - in a few
-seconds: our server's modpack ready to join, or the mod alone on Fabric. Aura Points then keeps itself up to date.
+seconds: our server's modpack ready to join, or just the mod on NeoForge or Fabric. Aura Points then keeps itself up to date.
 
 ## Install
 
@@ -22,8 +22,9 @@ It asks one thing:
   ? What do you want to install?
     1  Join the Aura server           36 mods, recommended
     2  Join the Aura server + extras  47 mods: maps, JEI, Distant Horizons, ...
-    3  Aura Points on Fabric          singleplayer, can't join the server
-  › 1-3, Enter = 1
+    3  Only Aura Points, NeoForge     the mod + what it needs, for your own worlds
+    4  Only Aura Points, Fabric       the same on Fabric (can't join the server)
+  › 1-4, Enter = 1
 ```
 
 then finds your launcher and makes a **new** instance (your other instances are never touched):
