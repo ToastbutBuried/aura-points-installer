@@ -3,7 +3,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,46 +12,48 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Keeps the Aura Points mod in a mods folder up to date. Prism runs it before every launch:
+ * Keeps Aura Points in a mods folder up to date. Prism runs it before every launch:
  *   "$INST_JAVA" -jar "$INST_DIR/aura-updater.jar" "$INST_MC_DIR/mods"
- * A server's start script runs it the same way, with --server.
+ * and a server's start script runs it the same way (with --server).
  *
- * It works out the mod loader first (NeoForge or Fabric: from Prism's mmc-pack.json, a server's own files,
- * or the jars already in the folder; --loader neoforge|fabric overrides it) and reads that loader's manifest
- * from the GitHub repo (latest-neoforge.json or latest-fabric.json: {"version", "file", "url",
- * "sha256", "requires"}). If the mods folder doesn't hold exactly that jar, it downloads it, checks the SHA-256,
- * puts it in, and only then removes every other copy of the mod (found by its mod id, whatever it is called).
+ * 1. Works out the loader (--loader, Prism's mmc-pack.json, the server's files, or the jars in the folder).
+ * 2. Reads latest-<loader>.json from the mod's repo.
+ * 3. If a newer Aura Points is out, asks in a small window: No / Yes / Yes, don't ask again. Servers, machines
+ *    without a screen and anyone who picked "don't ask again" get it without the question. A folder with no
+ *    Aura Points in it at all gets it without asking too.
+ * 4. Downloads it, checks the SHA-256, puts it in, then removes every other copy of the mod. Mods Aura Points
+ *    needs that are missing are added; mods that are there in any version are never touched.
  *
- * Usage: java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server]
- * (latest.json in the repo is only a copy of latest-neoforge.json for updaters older than this one.)
+ * It never stops the game from starting: every problem is only printed, the exit code is always 0, and a
+ * watchdog ends it after WATCHDOG_SECONDS (the time the question window is open doesn't count).
  *
- * It never stops the game from starting: every problem (offline, GitHub down, a locked file) is only
- * printed, the exit code is always 0, and a watchdog ends it after WATCHDOG_SECONDS no matter what.
+ * Usage: java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server] [--yes]
  */
 public final class AuraUpdater {
 
 	static final String MANIFESTS = "https://raw.githubusercontent.com/ToastbutBuried/aura-points/main/";
-	static final String MOD_ID = "aurapoints";
 	static final int WATCHDOG_SECONDS = 45;
+	/** The question window closes by itself (= "No") after this long. */
+	static final int ASK_SECONDS = 120;
 	static final String TMP = ".aura-points-download.tmp"; // not a .jar, so the game never loads it half-written
+	static final String SETTINGS = "aura-updater.properties";
 
 	static volatile Path mods;
-	/** "neoforge" or "fabric" */
+	static volatile long deadline;
 	static String loader;
-	/** a dedicated server: client-only mods (Player Animator) are left out */
-	static boolean server;
+	static boolean server, noAsk;
 
 	public static void main(String[] args) {
-		// whatever happens below, the launch goes on within WATCHDOG_SECONDS
+		extendDeadline(WATCHDOG_SECONDS);
 		Thread watchdog = new Thread(() -> {
 			try {
-				Thread.sleep(WATCHDOG_SECONDS * 1000L);
+				while (System.currentTimeMillis() < deadline) Thread.sleep(500);
 			} catch (InterruptedException e) {
 				return;
 			}
@@ -66,21 +67,23 @@ public final class AuraUpdater {
 			List<String> pos = new ArrayList<>();
 			String forced = null;
 			for (int i = 0; i < args.length; i++) {
-				if (args[i].equals("--server")) server = true;
-				else if (args[i].equals("--loader") && i + 1 < args.length) forced = args[++i].toLowerCase(java.util.Locale.ROOT);
-				else pos.add(args[i]);
+				switch (args[i]) {
+					case "--server" -> server = true;
+					case "--yes" -> noAsk = true;
+					case "--loader" -> forced = i + 1 < args.length ? args[++i].toLowerCase(Locale.ROOT) : null;
+					default -> pos.add(args[i]);
+				}
 			}
 			if (pos.isEmpty()) {
-				log("usage: java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server]");
+				log("usage: java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server] [--yes]");
 			} else {
 				mods = Path.of(pos.get(0)).toAbsolutePath().normalize();
 				if (!server) server = looksLikeServer();
 				loader = forced != null ? forced : detectLoader();
 				if (!loader.equals("neoforge") && !loader.equals("fabric")) throw new IllegalStateException("unknown loader " + loader);
 				String base = pos.size() > 1 ? pos.get(1) : MANIFESTS;
-				String manifest = (base.endsWith("/") ? base : base + "/") + "latest-" + loader + ".json";
 				log((loader.equals("fabric") ? "Fabric" : "NeoForge") + (server ? " server" : "") + " instance");
-				run(manifest);
+				run((base.endsWith("/") ? base : base + "/") + "latest-" + loader + ".json");
 			}
 		} catch (Throwable t) {
 			log("skipped (" + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage())
@@ -90,17 +93,20 @@ public final class AuraUpdater {
 		System.exit(0);
 	}
 
+	static void extendDeadline(int seconds) {
+		deadline = System.currentTimeMillis() + seconds * 1000L;
+	}
+
 	static void run(String manifestUrl) throws Exception {
 		if (!Files.isDirectory(mods)) throw new IllegalStateException("no mods folder at " + mods);
 		cleanTmp(); // a leftover from a run that was cut off
-		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-				.followRedirects(HttpClient.Redirect.NORMAL).build();
+		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build();
 
 		// a query string so GitHub's raw cache never hands out an old manifest
-		HttpResponse<String> manifest = http.send(HttpRequest.newBuilder(URI.create(manifestUrl + "?t=" + System.currentTimeMillis()))
+		HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(manifestUrl + "?t=" + System.currentTimeMillis()))
 				.timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
-		if (manifest.statusCode() != 200) throw new IllegalStateException(manifest.uri().getPath() + " returned HTTP " + manifest.statusCode());
-		String json = manifest.body();
+		if (res.statusCode() != 200) throw new IllegalStateException(res.uri().getPath() + " returned HTTP " + res.statusCode());
+		String json = res.body();
 		String version = field(json, "version"), file = field(json, "file"), url = field(json, "url"), sha = field(json, "sha256");
 		String forLoader = optField(json, "loader");
 		if (forLoader != null && !forLoader.equals(loader)) throw new IllegalStateException("that manifest is for " + forLoader + ", this instance is " + loader);
@@ -108,25 +114,22 @@ public final class AuraUpdater {
 		if (!sha.matches("[0-9a-fA-F]{64}")) throw new IllegalStateException("odd checksum in the manifest");
 		if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1")) throw new IllegalStateException("download url must be https");
 
-		// mods Aura Points needs (e.g. GeckoLib): installed if missing, never removed or swapped
-		ensureRequired(http, json);
-
 		Path target = mods.resolve(file);
 		if (Files.isRegularFile(target) && sha256(target).equalsIgnoreCase(sha)) {
+			ensureRequired(http, json); // a needed mod someone deleted comes back
 			removeOthers(target);
 			log("Aura Points " + version + " is up to date");
 			return;
 		}
 
-		log("downloading Aura Points " + version + " ...");
-		Path tmp = mods.resolve(TMP);
-		HttpResponse<InputStream> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).build(),
-				HttpResponse.BodyHandlers.ofInputStream());
-		if (res.statusCode() != 200) throw new IllegalStateException("download returned HTTP " + res.statusCode());
-		try (InputStream in = res.body()) {
-			Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+		Path current = currentAura(target);
+		if (current != null && !mayUpdate(version, ModJar.auraVersion(current))) {
+			log("Aura Points " + version + " is out - not now (you said No), starting with the jar you have");
+			return;
 		}
-		if (!sha256(tmp).equalsIgnoreCase(sha)) throw new IllegalStateException("checksum mismatch, download thrown away");
+
+		log("downloading Aura Points " + version + " ...");
+		Path tmp = download(http, url, sha, 15);
 
 		// the new jar goes in first; only once it is there do the old ones go - and if that fails,
 		// the new one is taken back out, so there are never two copies of the mod (that would crash)
@@ -139,12 +142,87 @@ public final class AuraUpdater {
 			throw e;
 		}
 		log("installed Aura Points " + version);
+		ensureRequired(http, json);
+	}
+
+	// ---- asking ----
+
+	/** Whether to install the new version: asks unless this is a server, has no screen, or the player said "don't ask again". */
+	static boolean mayUpdate(String version, String have) {
+		if (server || noAsk || !askEnabled()) return true;
+		if (java.awt.GraphicsEnvironment.isHeadless()) return true;
+		extendDeadline(ASK_SECONDS + WATCHDOG_SECONDS);
+		try {
+			int answer = UpdateDialog.ask(version, have, ASK_SECONDS);
+			if (answer == UpdateDialog.YES_ALWAYS) {
+				saveAskEnabled(false);
+				log("you picked \"don't ask again\" - from now on updates install by themselves (delete "
+						+ settingsFile() + " to be asked again)");
+			}
+			return answer != UpdateDialog.NO;
+		} catch (Throwable t) {
+			log("couldn't show the update question (" + t.getMessage() + ") - updating");
+			return true;
+		} finally {
+			extendDeadline(WATCHDOG_SECONDS);
+		}
+	}
+
+	/** aura-updater.properties next to the updater jar (the Prism instance folder), else next to the mods folder. */
+	static Path settingsFile() {
+		try {
+			Path jar = Path.of(AuraUpdater.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+			if (Files.isRegularFile(jar) && jar.getParent() != null) return jar.getParent().resolve(SETTINGS);
+		} catch (Exception ignored) {
+			// fall back below
+		}
+		Path parent = mods.getParent();
+		return (parent != null ? parent : mods).resolve(SETTINGS);
+	}
+
+	static boolean askEnabled() {
+		try {
+			Path f = settingsFile();
+			if (!Files.isRegularFile(f)) return true;
+			for (String line : Files.readAllLines(f)) {
+				if (line.trim().replace(" ", "").equalsIgnoreCase("ask=false")) return false;
+			}
+		} catch (Exception ignored) {
+			// ask
+		}
+		return true;
+	}
+
+	static void saveAskEnabled(boolean ask) {
+		try {
+			Files.writeString(settingsFile(), "# Aura Points updater. ask=false: install new versions without asking. Delete this file to be asked again.\nask=" + ask + "\n");
+		} catch (Exception e) {
+			log("couldn't save that choice (" + e.getMessage() + ")");
+		}
+	}
+
+	// ---- downloads ----
+
+	/** Downloads into the temp file in the mods folder and checks the checksum. */
+	static Path download(HttpClient http, String url, String sha, int timeoutSeconds) throws Exception {
+		Path tmp = mods.resolve(TMP);
+		HttpResponse<InputStream> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(timeoutSeconds)).build(),
+				HttpResponse.BodyHandlers.ofInputStream());
+		if (res.statusCode() != 200) throw new IllegalStateException("download returned HTTP " + res.statusCode());
+		try (InputStream in = res.body()) {
+			Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+		}
+		if (!sha256(tmp).equalsIgnoreCase(sha)) {
+			Files.deleteIfExists(tmp);
+			throw new IllegalStateException("checksum mismatch, download thrown away");
+		}
+		return tmp;
 	}
 
 	/**
-	 * The manifest may end with "requires": [{"modid", "name", "file", "url", "sha256"}, ...] - mods the new Aura Points
-	 * needs. Each one whose mod id no jar in the mods folder has is downloaded (checksum checked) and put in. A mod
-	 * that is already there in any version is left alone. One failing doesn't stop the others or Aura Points.
+	 * The manifest ends with "requires": [{"modid", "name", "side", "file", "url", "sha256"}, ...] - mods Aura Points
+	 * needs. Each one no jar in the folder declares is downloaded and put in; one that is there in any version is
+	 * left alone. Client-only ones are skipped on a server. One failing doesn't stop the others.
 	 */
 	static void ensureRequired(HttpClient http, String json) {
 		int at = json.indexOf("\"requires\"");
@@ -154,20 +232,12 @@ public final class AuraUpdater {
 			String o = obj.group();
 			try {
 				String modid = field(o, "modid"), name = field(o, "name"), file = field(o, "file"), url = field(o, "url"), sha = field(o, "sha256");
-				if ("client".equals(optField(o, "side")) && server) continue;
+				if (server && "client".equals(optField(o, "side"))) continue;
 				if (!modid.matches("[a-z0-9_-]+") || !file.matches("[A-Za-z0-9.+_-]+\\.jar") || !sha.matches("[0-9a-fA-F]{64}")
 						|| !url.startsWith("https://")) throw new IllegalStateException("odd entry");
-				if (hasMod(modid)) continue;
+				if (ModJar.folderHas(mods, modid)) continue;
 				log("downloading " + name + " (needed by Aura Points) ...");
-				Path tmp = mods.resolve(TMP);
-				HttpResponse<InputStream> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).build(),
-						HttpResponse.BodyHandlers.ofInputStream());
-				if (res.statusCode() != 200) throw new IllegalStateException("download returned HTTP " + res.statusCode());
-				try (InputStream in = res.body()) {
-					Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
-				}
-				if (!sha256(tmp).equalsIgnoreCase(sha)) throw new IllegalStateException("checksum mismatch, download thrown away");
-				Files.move(tmp, mods.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+				Files.move(download(http, url, sha, 30), mods.resolve(file), StandardCopyOption.REPLACE_EXISTING);
 				log("installed " + name);
 			} catch (Exception e) {
 				cleanTmp();
@@ -176,48 +246,7 @@ public final class AuraUpdater {
 		}
 	}
 
-	/** Some jar in the mods folder declares this mod id. */
-	static boolean hasMod(String modid) throws Exception {
-		try (DirectoryStream<Path> jars = Files.newDirectoryStream(mods, "*.jar")) {
-			for (Path p : jars) if (declares(p, modid)) return true;
-		}
-		return false;
-	}
-
-	/** The jar declares this mod id: neoforge.mods.toml modId, or fabric.mod.json id / provides. */
-	static boolean declares(Path jar, String modid) {
-		try (ZipFile zip = new ZipFile(jar.toFile())) {
-			String q = Pattern.quote(modid);
-			String toml = entry(zip, "META-INF/neoforge.mods.toml");
-			if (toml != null && tomlDeclares(toml, modid)) return true;
-			String fmj = entry(zip, "fabric.mod.json");
-			return fmj != null && (Pattern.compile("\"id\"\\s*:\\s*\"" + q + "\"").matcher(fmj).find()
-					|| Pattern.compile("\"provides\"\\s*:\\s*\\[[^\\]]*\"" + q + "\"").matcher(fmj).find());
-		} catch (Exception e) {
-			return false; // not a readable jar - not ours to touch
-		}
-	}
-
-	/** modId = "x" inside a [[mods]] table - not the [[dependencies.*]] ones, which name other mods. */
-	static boolean tomlDeclares(String toml, String modid) {
-		boolean inMods = false;
-		for (String line : toml.split("\\R")) {
-			String t = line.trim();
-			if (t.startsWith("[")) inMods = t.replace(" ", "").equals("[[mods]]");
-			else if (inMods && Pattern.compile("^modId\\s*=\\s*[\"']" + Pattern.quote(modid) + "[\"']").matcher(t).find()) return true;
-		}
-		return false;
-	}
-
-	static String entry(ZipFile zip, String name) throws Exception {
-		ZipEntry e = zip.getEntry(name);
-		if (e == null) return null;
-		try (InputStream in = zip.getInputStream(e)) {
-			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-		}
-	}
-
-	// ---- which loader, which side ----
+	// ---- which loader, which side, which jars ----
 
 	/**
 	 * Prism/MultiMC: mmc-pack.json in the instance folder (two up from mods). A server: its launcher files next to
@@ -267,24 +296,24 @@ public final class AuraUpdater {
 				|| Files.exists(dir.resolve("fabric-server-launch.jar"));
 	}
 
-	/** Every other copy of the mod goes: any .jar whose mod id is aurapoints, whatever it is named. */
+	/** An Aura Points jar in the folder other than target, or null. */
+	static Path currentAura(Path target) throws Exception {
+		try (DirectoryStream<Path> jars = Files.newDirectoryStream(mods, "*.jar")) {
+			for (Path p : jars) if (!p.getFileName().equals(target.getFileName()) && ModJar.isAuraPoints(p)) return p;
+		}
+		return null;
+	}
+
+	/** Every other copy of the mod goes, whatever it is named (a NeoForge jar in a Fabric folder too). */
 	static void removeOthers(Path keep) throws Exception {
 		List<Path> old = new ArrayList<>();
 		try (DirectoryStream<Path> jars = Files.newDirectoryStream(mods, "*.jar")) {
-			for (Path p : jars) {
-				if (!p.getFileName().equals(keep.getFileName()) && isAuraPoints(p)) old.add(p);
-			}
+			for (Path p : jars) if (!p.getFileName().equals(keep.getFileName()) && ModJar.isAuraPoints(p)) old.add(p);
 		}
 		for (Path p : old) {
 			Files.delete(p);
 			log("removed old " + p.getFileName());
 		}
-	}
-
-	/** Any copy of the mod, for either loader (a NeoForge jar in a Fabric folder goes too). */
-	static boolean isAuraPoints(Path jar) {
-		String name = jar.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-		return name.startsWith("aura-points-") || declares(jar, MOD_ID);
 	}
 
 	static void cleanTmp() {
@@ -296,9 +325,9 @@ public final class AuraUpdater {
 	}
 
 	static String field(String json, String key) {
-		Matcher m = Pattern.compile("\"" + key + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
-		if (!m.find()) throw new IllegalStateException("the manifest has no " + key);
-		return m.group(1);
+		String v = optField(json, key);
+		if (v == null) throw new IllegalStateException("the manifest has no " + key);
+		return v;
 	}
 
 	static String optField(String json, String key) {
@@ -307,9 +336,7 @@ public final class AuraUpdater {
 	}
 
 	static String sha256(Path p) throws Exception {
-		MessageDigest md = MessageDigest.getInstance("SHA-256");
-		md.update(Files.readAllBytes(p));
-		return HexFormat.of().formatHex(md.digest());
+		return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(p)));
 	}
 
 	static void log(String s) {

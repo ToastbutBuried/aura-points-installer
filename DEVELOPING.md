@@ -1,0 +1,51 @@
+# Developing the installer
+
+```
+install-windows.bat  install.ps1      Windows: find/download Java, run aura-installer.jar
+install.sh                            Linux/macOS (players, and servers with --server)
+install-server.sh                     shortcut for install.sh --server
+aura-installer.jar  aura-updater.jar  built jars - committed, the scripts and instances download them from here
+modpack-neoforge.json                 the server's mods: name, file, url, sha1/sha512, set needed|server, optional note
+requires-neoforge.json  -fabric.json  mods Aura Points needs; publish.sh copies them into the update manifests
+MODS.md                               made from modpack-neoforge.json by build.sh
+publish.sh                            release step, run by the mod's tools/deploy.sh
+src/common/ModJar.java                reading mod ids/versions out of jars (both jars)
+src/installer/                        Installer (flow), Ui (terminal look), Launchers, ServerSetup, Net, Json
+src/updater/                          AuraUpdater (pre-launch updater), UpdateDialog (the update window)
+```
+
+Keep these paths: friends' scripts, instances and old installers use the raw GitHub URLs.
+
+**Build:** `./build.sh` (Java 17 bytecode, no dependencies, warnings are errors), then commit the jars and push.
+raw.githubusercontent.com caches ~5 minutes.
+
+**Server mods changed:** edit `modpack-neoforge.json` (sha1 + sha512 + size from Modrinth), run `./build.sh` for MODS.md.
+
+**Release:** `./publish.sh <version> "<notes>"` - GitHub release on ToastbutBuried/aura-points with both jars, then
+`latest-neoforge.json` / `latest-fabric.json` (+ the legacy `latest.json` copy for updaters from before 2026-11-03) in
+that repo. Manifest: `{version, file, url, sha256, loader, minecraft, loader_version, requires[]}`, `requires` last.
+
+## Installer options
+
+```
+java -jar aura-installer.jar [--pack join|extras|fabric] [--launcher prism|multimc|modrinth|atlauncher|official|folder]
+                             [--name NAME] [--dest DIR] [--yes]
+java -jar aura-installer.jar --server [--dir DIR] [--loader neoforge|fabric] [--ram 4G] [--eula] [--autoupdate no] [--yes]
+tests: --modpack FILE|URL  --latest FOLDER|URL  --debug   build: --list-mods
+```
+
+`--yes` takes every default (option 1, first launcher, EULA no unless `--eula`). Colours only on a real terminal
+(`NO_COLOR` turns them off); plain ASCII on the Windows console.
+
+## Updater
+
+`java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server] [--yes]`
+
+Loader: `--loader` > Prism's `mmc-pack.json` > server files > most jars in the folder > NeoForge. A new version asks in
+a window (No / Yes / Yes, don't ask again -> `ask=false` in `aura-updater.properties` next to the jar); servers,
+`--yes`, no screen and an empty folder skip the question. The window closes as No after 2 minutes. New jar in first,
+then every other copy out (by name `aura-points-*` or mod id). Missing `requires` are added, never replaced. Never
+blocks a launch: exit code always 0, a 45 s watchdog (paused while the window is open).
+
+Test against a local manifest: serve a folder with `latest-neoforge.json` (url `http://127.0.0.1:<port>/...`) via
+`python3 -m http.server`, then `java -jar aura-updater.jar <mods> http://127.0.0.1:<port>/`.

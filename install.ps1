@@ -1,10 +1,9 @@
-# Aura Points server installer - Windows.
+# Aura Points installer - Windows.
 #
 #   irm https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/install.ps1 | iex
 #
-# (or double-click install-windows.bat). Finds a Java 17+ (yours, Prism's, the Minecraft Launcher's or
-# the Modrinth App's - or downloads one into a temp folder), then runs aura-installer.jar, which asks for
-# a name and which mods, finds your launcher and makes the instance.
+# (or double-click install-windows.bat). Finds Java 17+ (yours, or the one that came with Prism, the Minecraft
+# Launcher or the Modrinth App - or downloads a temporary one), then runs aura-installer.jar.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
