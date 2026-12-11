@@ -5,14 +5,19 @@ seconds: our server's modpack ready to join, or just the mod on NeoForge or Fabr
 
 ## Install
 
-**Windows** - press **Win + R**, paste this and press Enter:
+**Windows** - pick one:
 
-```
-cmd /c "curl -fsSLo %TEMP%\aura-install.bat https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/install-windows.bat && %TEMP%\aura-install.bat"
+PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/install-windows.bat -OutFile $env:TEMP\aura-install.bat; & $env:TEMP\aura-install.bat
 ```
 
-(or paste the same line into a Command Prompt or PowerShell window, or download
-**[install-windows.bat](https://github.com/ToastbutBuried/aura-points-installer/raw/main/install-windows.bat)** and double-click it)
+Command Prompt (cmd):
+```bat
+curl -fsSLo %TEMP%\aura-install.bat https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/install-windows.bat && %TEMP%\aura-install.bat
+```
+
+Or download **[install-windows.bat](https://github.com/ToastbutBuried/aura-points-installer/raw/main/install-windows.bat)** and double-click it.
 
 **macOS / Linux** - paste this into a terminal:
 
