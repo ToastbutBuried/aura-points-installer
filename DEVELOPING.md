@@ -38,9 +38,23 @@ Interactive: pick an option, then Install / List the mods / Back (Back erases th
 `--pack` skips that step. `--yes` takes every default (option 1, first launcher, EULA no unless `--eula`). Colours only on a real terminal
 (`NO_COLOR` turns them off); plain ASCII on the Windows console.
 
+## How each launcher gets the updater
+
+| Launcher | Installer makes | Updater runs as |
+|---|---|---|
+| Prism / MultiMC | the instance folder (built in `instances/.tmp`, moved in) | `PreLaunchCommand` in instance.cfg, jar in the instance folder |
+| ATLauncher | a Prism-format zip (`instance.cfg` + `mmc-pack.json` + `minecraft/`) | its import turns `PreLaunchCommand` into an enabled instance command; jar in `minecraft/` (the only part it copies), command uses `$INST_MC_DIR` (= instance folder there) and `--loader` |
+| Minecraft Launcher | profile in launcher_profiles.json + game folder `aura-instances/<name>` | Java agent: `javaArgs` ends with `-javaagent:aura-updater.jar=<loader>` (relative: the launcher starts the game in the game folder) |
+| Modrinth App | `.mrpack`, updater in `overrides/` (= instance folder) | the player pastes the Pre-launch hook; hooks live in the app's SQLite db (schema changes monthly), so it isn't written |
+
+Sources checked 2026-12-11: ATLauncher `CommandExecutor`, `InstanceInstaller` (MultiMC import), `ImportPackUtils`;
+Modrinth `app-lib` `instance/run.rs`, `launcher/hooks.rs`, migrations.
+
 ## Updater
 
 `java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server] [--yes]`
+or as a Java agent: `-javaagent:aura-updater.jar=<loader>` (mods folder = working directory's `mods`; never ends the JVM -
+if it runs out of time it drops the update before touching the folder). macOS asks with `osascript`, not Swing.
 
 Loader: `--loader` > Prism's `mmc-pack.json` > server files > most jars in the folder > NeoForge. A new version asks in
 a window (No / Yes / Yes, don't ask again -> `ask=false` in `aura-updater.properties` next to the jar); servers,

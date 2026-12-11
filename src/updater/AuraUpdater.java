@@ -34,6 +34,12 @@ import java.util.zip.ZipFile;
  * watchdog ends it after WATCHDOG_SECONDS (the time the question window is open doesn't count).
  *
  * Usage: java -jar aura-updater.jar <mods folder> [manifest folder url] [--loader neoforge|fabric] [--server] [--yes]
+ *
+ * Java agent (launchers without a pre-launch hook, like the official Minecraft Launcher): add
+ *   -javaagent:aura-updater.jar=neoforge
+ * to the JVM arguments; it then runs inside the game before the mod loader starts, on the mods folder of the
+ * working directory (the game folder). In that mode it never ends the JVM: if it takes too long, the game starts
+ * and the update is dropped before it touches the mods folder.
  */
 public final class AuraUpdater {
 
@@ -48,6 +54,45 @@ public final class AuraUpdater {
 	static volatile long deadline;
 	static String loader;
 	static boolean server, noAsk;
+	/** Running inside the game (Java agent): never exit or halt. */
+	static volatile boolean agent;
+	/** Agent mode gave up waiting: the update must not touch the mods folder any more. */
+	static volatile boolean abandoned;
+
+	/** Java agent entry: runs before the game's main class. agentArgs = the loader (neoforge|fabric), optional. */
+	public static void premain(String agentArgs) {
+		agent = true;
+		extendDeadline(WATCHDOG_SECONDS);
+		Thread worker = new Thread(() -> {
+			try {
+				mods = Path.of("mods").toAbsolutePath().normalize();
+				Files.createDirectories(mods);
+				loader = agentArgs != null && !agentArgs.isBlank() ? agentArgs.trim().toLowerCase(Locale.ROOT) : detectLoader();
+				if (!loader.equals("neoforge") && !loader.equals("fabric")) throw new IllegalStateException("unknown loader " + loader);
+				log((loader.equals("fabric") ? "Fabric" : "NeoForge") + " game folder " + mods.getParent());
+				run(MANIFESTS + "latest-" + loader + ".json");
+			} catch (Throwable t) {
+				log("skipped (" + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage())
+						+ ") - starting with the jar you have");
+				cleanTmp();
+			}
+		}, "aura-updater");
+		worker.setDaemon(true);
+		worker.start();
+		try {
+			while (worker.isAlive() && System.currentTimeMillis() < deadline) worker.join(250);
+		} catch (InterruptedException ignored) {
+			// start the game
+		}
+		if (worker.isAlive()) {
+			abandoned = true;
+			log("took too long - skipped, starting with the jar you have");
+		}
+	}
+
+	public static void premain(String agentArgs, java.lang.instrument.Instrumentation inst) {
+		premain(agentArgs);
+	}
 
 	public static void main(String[] args) {
 		extendDeadline(WATCHDOG_SECONDS);
@@ -131,6 +176,10 @@ public final class AuraUpdater {
 		log("downloading Aura Points " + version + " ...");
 		Path tmp = download(http, url, sha, 15);
 
+		if (abandoned) {
+			cleanTmp();
+			return;
+		}
 		// the new jar goes in first; only once it is there do the old ones go - and if that fails,
 		// the new one is taken back out, so there are never two copies of the mod (that would crash)
 		boolean hadTarget = Files.exists(target);
@@ -225,6 +274,7 @@ public final class AuraUpdater {
 	 * left alone. Client-only ones are skipped on a server. One failing doesn't stop the others.
 	 */
 	static void ensureRequired(HttpClient http, String json) {
+		if (abandoned) return;
 		int at = json.indexOf("\"requires\"");
 		if (at < 0) return;
 		Matcher obj = Pattern.compile("\\{[^{}]*\\}").matcher(json.substring(at));

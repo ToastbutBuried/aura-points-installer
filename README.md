@@ -40,26 +40,30 @@ then lets you **Install**, **List the mods** first, or go **Back**. Every mod an
 
 The installer finds your launcher and makes a **new** instance (your other instances are never touched):
 
-| Launcher | You get |
-|---|---|
-| **Prism Launcher** / MultiMC | a ready instance - just press Launch. Updates itself. |
-| Modrinth App / ATLauncher | a `.mrpack` file the launcher imports |
-| Minecraft Launcher | a new installation with its own game folder |
-| none | a folder with the mods |
+| Launcher | You get | Updates itself |
+|---|---|---|
+| **Prism Launcher** / MultiMC | a ready instance - just press Launch | yes |
+| ATLauncher | an instance file: Instances tab > Import > pick it | yes |
+| Minecraft Launcher | a new installation with its own game folder | yes |
+| Modrinth App | a `.mrpack` the app imports | after you paste one line it shows you* |
+| none | a folder with the mods | no |
+
+\* Modrinth keeps its launch settings in its own database, so the installer can't set them: instance > Settings >
+**Launch hooks** > **Pre-launch**, paste the line (the installer copies it to your clipboard).
 
 More than one launcher? It asks which. No launcher yet? Get [Prism Launcher](https://prismlauncher.org) - it's the easiest.
 No Java needed: it uses the one your launcher came with, or downloads a temporary one.
 
 ## Updates
 
-In Prism, a small window pops up before the game starts when a new Aura Points is out:
+When a new Aura Points is out, a small window asks before the game starts:
 
 > **New version available: 5.84.0** - You have 5.83.5. Update before the game starts?
 > `No` `Yes` `Yes, don't ask again`
 
 **Yes** downloads it (checksum-checked) and swaps the old jar. **Don't ask again** updates by itself from then on -
-delete `aura-updater.properties` in the instance folder to be asked again. Offline, GitHub down, or anything slow:
-the game just starts with the version you have.
+delete `aura-updater.properties` (next to `aura-updater.jar`) to be asked again. Offline, GitHub down, or anything
+slow: the game just starts with the version you have.
 
 <details>
 <summary>Turn on updates for an instance you made yourself</summary>

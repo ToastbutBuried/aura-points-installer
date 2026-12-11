@@ -30,8 +30,9 @@ final class Launchers {
 		String hint() {
 			return switch (id) {
 				case "prism", "multimc" -> "new instance, updates itself";
-				case "official" -> "new installation, no auto-update";
-				default -> "a modpack file it imports";
+				case "official" -> "new installation, updates itself";
+				case "atlauncher" -> "instance file to import, updates itself";
+				default -> "modpack file to import, + one line to paste";
 			};
 		}
 
@@ -68,7 +69,7 @@ final class Launchers {
 		}
 		for (Path p : List.of(base.resolve("ATLauncher"), base.resolve("atlauncher"), home.resolve(".atlauncher"))) {
 			if (Files.isDirectory(p)) {
-				out.add(new Mrpack("atlauncher", "ATLauncher", p));
+				out.add(new AtlZip(p));
 				break;
 			}
 		}
@@ -110,28 +111,8 @@ final class Launchers {
 			Path instances = instances();
 			Path inst = Installer.unique(instances, Installer.folderName(name), "");
 			Path build = instances.resolve(".tmp").resolve("aura-" + Long.toHexString(System.nanoTime()));
-			copyMods(mods, build.resolve("minecraft/mods"));
-
-			StringBuilder c = new StringBuilder("[General]\nConfigVersion=1.2\nInstanceType=OneSix\niconKey=default\n");
-			c.append("name=").append(name).append('\n');
-			byte[] jar = Net.updaterJar();
-			if (jar != null) {
-				// Aura Points keeps itself current: the updater runs before every launch (Qt's own escaping of the quotes)
-				Files.write(build.resolve("aura-updater.jar"), jar);
-				c.append("notes=Made by the Aura Points installer. When a new Aura Points is out, it asks before the game starts.\n");
-				c.append("OverrideCommands=true\n");
-				c.append("PreLaunchCommand=\\\"$INST_JAVA\\\" -jar \\\"$INST_DIR/aura-updater.jar\\\" \\\"$INST_MC_DIR/mods\\\"\n");
-				c.append("PostExitCommand=\nWrapperCommand=\n");
-			}
-			Files.writeString(build.resolve("instance.cfg"), c.toString());
-			if (jar != null) Ui.step("Auto-update", "on - asks before installing a new version");
-			String components = loader.fabric()
-					? "        { \"uid\": \"net.fabricmc.intermediary\", \"version\": \"" + loader.mc() + "\", \"dependencyOnly\": true },\n"
-					+ "        { \"uid\": \"net.fabricmc.fabric-loader\", \"version\": \"" + loader.version() + "\" }"
-					: "        { \"uid\": \"net.neoforged\", \"version\": \"" + loader.version() + "\" }";
-			Files.writeString(build.resolve("mmc-pack.json"), "{\n    \"components\": [\n"
-					+ "        { \"uid\": \"net.minecraft\", \"version\": \"" + loader.mc() + "\", \"important\": true },\n"
-					+ components + "\n    ],\n    \"formatVersion\": 1\n}\n");
+			boolean updates = writeInstance(build, name, loader, mods, false);
+			if (updates) Ui.step("Auto-update", "on - asks before installing a new version");
 			try {
 				Files.move(build, inst, StandardCopyOption.ATOMIC_MOVE);
 			} catch (IOException e) {
@@ -145,7 +126,65 @@ final class Launchers {
 		}
 	}
 
-	/** Modrinth App / ATLauncher: a .mrpack file they import. */
+	/**
+	 * A Prism/MultiMC instance in folder build: instance.cfg, mmc-pack.json, minecraft/mods, and the updater as pre-launch
+	 * command. forImport = for another launcher's import (ATLauncher): the updater goes inside minecraft/ (only that is
+	 * copied over) and the command names the loader (there is no mmc-pack.json after the import). True if the updater is in.
+	 */
+	static boolean writeInstance(Path build, String name, Installer.Loader loader, List<Installer.Mod> mods, boolean forImport) throws IOException {
+		copyMods(mods, build.resolve("minecraft/mods"));
+		StringBuilder c = new StringBuilder("[General]\nConfigVersion=1.2\nInstanceType=OneSix\niconKey=default\n");
+		c.append("name=").append(name).append('\n');
+		byte[] jar = Net.updaterJar();
+		if (jar != null) {
+			// Aura Points keeps itself current: the updater runs before every launch (Qt's own escaping of the quotes)
+			Files.write(forImport ? build.resolve("minecraft/aura-updater.jar") : build.resolve("aura-updater.jar"), jar);
+			c.append("notes=Made by the Aura Points installer. When a new Aura Points is out, it asks before the game starts.\n");
+			c.append("OverrideCommands=true\n");
+			c.append(forImport
+					? "PreLaunchCommand=\\\"$INST_JAVA\\\" -jar \\\"$INST_MC_DIR/aura-updater.jar\\\" \\\"$INST_MC_DIR/mods\\\" --loader " + loader.id() + "\n"
+					: "PreLaunchCommand=\\\"$INST_JAVA\\\" -jar \\\"$INST_DIR/aura-updater.jar\\\" \\\"$INST_MC_DIR/mods\\\"\n");
+			c.append("PostExitCommand=\nWrapperCommand=\n");
+		}
+		Files.writeString(build.resolve("instance.cfg"), c.toString());
+		String components = loader.fabric()
+				? "        { \"uid\": \"net.fabricmc.intermediary\", \"version\": \"" + loader.mc() + "\", \"dependencyOnly\": true },\n"
+				+ "        { \"uid\": \"net.fabricmc.fabric-loader\", \"version\": \"" + loader.version() + "\" }"
+				: "        { \"uid\": \"net.neoforged\", \"version\": \"" + loader.version() + "\" }";
+		Files.writeString(build.resolve("mmc-pack.json"), "{\n    \"components\": [\n"
+				+ "        { \"uid\": \"net.minecraft\", \"version\": \"" + loader.mc() + "\", \"important\": true },\n"
+				+ components + "\n    ],\n    \"formatVersion\": 1\n}\n");
+		return jar != null;
+	}
+
+	/** ATLauncher: a Prism-format instance zip. Its import keeps the pre-launch command and switches commands on. */
+	static final class AtlZip extends Launcher {
+		AtlZip(Path dir) {
+			super("atlauncher", "ATLauncher", dir);
+		}
+
+		@Override
+		void install(String name, Installer.Loader loader, List<Installer.Mod> mods, Path stage) throws Exception {
+			Path build = stage.resolve("instance");
+			boolean updates = writeInstance(build, name, loader, mods, true);
+			Path out = Installer.unique(Installer.downloads(), Installer.folderName(name), ".zip");
+			try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(out)); var files = Files.walk(build)) {
+				for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile).sorted()::iterator) {
+					zip.putNextEntry(new ZipEntry(build.relativize(f).toString().replace('\\', '/')));
+					Files.copy(f, zip);
+					zip.closeEntry();
+				}
+			}
+			if (updates) Ui.step("Auto-update", "on - asks before installing a new version");
+			Ui.step("Import file", out.getFileName().toString());
+			Ui.done("In ATLauncher: " + Ui.bold("Instances") + " tab > " + Ui.bold("Import") + " > Browse > pick "
+							+ Ui.bold(out.getFileName().toString()) + " > Import.",
+					Ui.dim("File: " + out));
+			Installer.open(out.getParent());
+		}
+	}
+
+	/** Modrinth App: a .mrpack (with the updater inside) and the pre-launch hook to paste once. */
 	static final class Mrpack extends Launcher {
 		Mrpack(String id, String label, Path dir) {
 			super(id, label, dir);
@@ -154,16 +193,45 @@ final class Launchers {
 		@Override
 		void install(String name, Installer.Loader loader, List<Installer.Mod> mods, Path stage) throws Exception {
 			Path out = Installer.unique(Installer.downloads(), Installer.folderName(name), ".mrpack");
-			writeMrpack(out, name, loader, mods);
-			Ui.step("Modpack", out.toString());
-			Ui.done(id.equals("modrinth") ? "The Modrinth App opens it now. If not: + (Create) > Import > From file > pick it."
-							: "In ATLauncher: Instances > Import > pick that file.",
-					Ui.dim("No auto-update here: run this installer again for a new Aura Points."));
+			byte[] jar = Net.updaterJar();
+			writeMrpack(out, name, loader, mods, jar);
+			Ui.step("Modpack", out.getFileName().toString());
+			if (jar == null) {
+				Ui.done("The Modrinth App opens it now. If not: + (Create) > Import > From file > pick it.", Ui.dim("File: " + out));
+			} else {
+				String hook = "\"$INST_JAVA\" -jar \"$INST_DIR/aura-updater.jar\" \"$INST_DIR/mods\" --loader " + loader.id();
+				boolean copied = copyToClipboard(hook);
+				Ui.done("1. The Modrinth App opens the file now (if not: + Create > Import > From file).",
+						"2. For auto-update: the new instance > Settings > " + Ui.bold("Launch hooks") + " > turn on custom hooks,",
+						"   and paste this as " + Ui.bold("Pre-launch") + (copied ? " (it's on your clipboard):" : ":"),
+						"",
+						"   " + Ui.cyan(hook),
+						"",
+						Ui.dim("Skip step 2 and it still works - just run this installer again for a new Aura Points."));
+			}
 			Installer.open(out);
 		}
 	}
 
-	static void writeMrpack(Path out, String name, Installer.Loader loader, List<Installer.Mod> mods) throws Exception {
+	/** Windows clip, macOS pbcopy, Linux wl-copy/xclip - these keep the text after the installer ends. */
+	static boolean copyToClipboard(String text) {
+		List<List<String>> tries = Installer.WIN ? List.of(List.of("clip")) : Installer.MAC ? List.of(List.of("pbcopy"))
+				: List.of(List.of("wl-copy"), List.of("xclip", "-selection", "clipboard"));
+		for (List<String> cmd : tries) {
+			try {
+				Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+				try (var in = p.getOutputStream()) {
+					in.write(text.getBytes(StandardCharsets.UTF_8));
+				}
+				if (p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0) return true;
+			} catch (Exception ignored) {
+				// try the next one
+			}
+		}
+		return false;
+	}
+
+	static void writeMrpack(Path out, String name, Installer.Loader loader, List<Installer.Mod> mods, byte[] updater) throws Exception {
 		StringBuilder files = new StringBuilder();
 		List<Installer.Mod> bundled = new ArrayList<>();
 		for (Installer.Mod m : mods) {
@@ -184,6 +252,12 @@ final class Launchers {
 			zip.putNextEntry(new ZipEntry("modrinth.index.json"));
 			zip.write(index.getBytes(StandardCharsets.UTF_8));
 			zip.closeEntry();
+			if (updater != null) {
+				// overrides/ lands in the instance folder
+				zip.putNextEntry(new ZipEntry("overrides/aura-updater.jar"));
+				zip.write(updater);
+				zip.closeEntry();
+			}
 			// mods from other hosts (FTB's own download server) go inside the pack
 			for (Installer.Mod m : bundled) {
 				zip.putNextEntry(new ZipEntry("overrides/mods/" + m.file()));
@@ -229,6 +303,10 @@ final class Launchers {
 			}
 			Path game = Installer.unique(dir.resolve("aura-instances"), Installer.folderName(name), "");
 			copyMods(mods, game.resolve("mods"));
+			// no pre-launch hook here: the updater runs as a Java agent inside the game, before the mod loader.
+			// The launcher starts the game in its game folder, so the relative path works (and has no spaces).
+			byte[] jar = Net.updaterJar();
+			if (jar != null) Files.write(game.resolve("aura-updater.jar"), jar);
 
 			// add the profile (a backup of the file first)
 			Path profiles = dir.resolve("launcher_profiles.json");
@@ -240,15 +318,19 @@ final class Launchers {
 			prof.put("created", now);
 			prof.put("gameDir", game.toString());
 			prof.put("icon", "Lightning");
+			// the launcher's own default flags, more memory for the modpack, and the updater
+			prof.put("javaArgs", "-Xmx4G -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20"
+					+ " -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M" + (jar != null ? " -javaagent:aura-updater.jar=" + loader.id() : ""));
 			prof.put("lastUsed", now);
 			prof.put("lastVersionId", versionId);
 			prof.put("name", name);
 			prof.put("type", "custom");
 			all.put("aura-" + Long.toHexString(System.currentTimeMillis()), prof);
 			Files.writeString(profiles, Json.write(root, 0) + "\n");
-			Ui.step("Profile", "\"" + name + "\"  " + Ui.dim(game.toString()));
+			if (jar != null) Ui.step("Auto-update", "on - asks before installing a new version");
+			Ui.step("Profile", "\"" + name + "\", 4 GB memory");
 			Ui.done("Open the Minecraft Launcher, pick " + Ui.bold("\"" + name + "\"") + " next to Play and press " + Ui.bold("Play") + ".",
-					Ui.dim("No auto-update here: run this installer again for a new Aura Points."));
+					Ui.dim("Game folder: " + game));
 		}
 	}
 

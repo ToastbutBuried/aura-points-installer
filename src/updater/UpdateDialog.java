@@ -23,11 +23,13 @@ final class UpdateDialog {
 
 	/** Shows the window and waits. Closing it, or no answer within timeoutSeconds, counts as No. */
 	static int ask(String version, String have, int timeoutSeconds) throws Exception {
+		String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+		// macOS: the game's JVM runs with -XstartOnFirstThread, where Swing can hang - use the system's own dialog
+		if (os.contains("mac")) return askMac(version, have, timeoutSeconds);
 		AtomicInteger answer = new AtomicInteger(NO);
 		Object done = new Object();
 		boolean[] closed = {false};
-		String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
-		if (os.contains("win") || os.contains("mac")) {
+		if (os.contains("win")) {
 			try {
 				javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName());
 			} catch (Exception ignored) {
@@ -94,5 +96,21 @@ final class UpdateDialog {
 			while (!closed[0]) done.wait();
 		}
 		return answer.get();
+	}
+
+	/** macOS: AppleScript's dialog (three buttons, closes as No after the timeout). */
+	static int askMac(String version, String have, int timeoutSeconds) throws Exception {
+		String text = "Aura Points - the Aura mod for Minecraft\n\nNew version available: " + version
+				+ (have != null ? "\nYou have " + have + "." : "") + "\n\nUpdate before the game starts?";
+		String script = "display dialog \"" + text.replace("\\", "\\\\").replace("\"", "\\\"")
+				+ "\" with title \"Aura Points mod update\" buttons {\"No\", \"Yes\", \"Yes, don't ask again\"} default button \"Yes\""
+				+ " giving up after " + timeoutSeconds;
+		Process p = new ProcessBuilder("osascript", "-e", script).redirectErrorStream(true).start();
+		String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		p.waitFor();
+		if (out.contains("gave up:true")) return NO;
+		if (out.contains("button returned:Yes, don't ask again")) return YES_ALWAYS;
+		if (out.contains("button returned:Yes")) return YES;
+		return NO;
 	}
 }
