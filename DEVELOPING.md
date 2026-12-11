@@ -7,7 +7,7 @@ install-server.sh                     shortcut for install.sh --server
 aura-installer.jar  aura-updater.jar  built jars - committed, the scripts and instances download them from here
 modpack-neoforge.json                 the server's mods: name, file, url, sha1/sha512, set needed|server, optional note
 requires-neoforge.json  -fabric.json  mods Aura Points needs; publish.sh copies them into the update manifests
-MODS.md                               made from modpack-neoforge.json by build.sh
+MODS.md                               what each installer option installs - made by build.sh from modpack-neoforge.json + requires-*.json
 publish.sh                            release step, run by the mod's tools/deploy.sh
 src/common/ModJar.java                reading mod ids/versions out of jars (both jars)
 src/installer/                        Installer (flow), Ui (terminal look), Launchers, ServerSetup, Net, Json
@@ -34,7 +34,8 @@ java -jar aura-installer.jar --server [--dir DIR] [--loader neoforge|fabric] [--
 tests: --modpack FILE|URL  --latest FOLDER|URL  --debug   build: --list-mods
 ```
 
-`--yes` takes every default (option 1, first launcher, EULA no unless `--eula`). Colours only on a real terminal
+Interactive: pick an option, then Install / List the mods / Back (Back erases the pick on a colour terminal).
+`--pack` skips that step. `--yes` takes every default (option 1, first launcher, EULA no unless `--eula`). Colours only on a real terminal
 (`NO_COLOR` turns them off); plain ASCII on the Windows console.
 
 ## Updater

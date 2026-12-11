@@ -44,8 +44,12 @@ final class Ui {
 		return c("31", s);
 	}
 
+	/** Lines printed so far, so a menu can take back what it showed ("Back"). */
+	static int printed;
+
 	static void out(String s) {
 		System.out.println(s);
+		printed++;
 	}
 
 	/** "  aura-points installer                  v5.83.5" */
@@ -145,13 +149,16 @@ final class Ui {
 		System.out.print(prompt);
 		System.out.flush();
 		String s = Installer.IN.readLine();
+		printed++; // the Enter
 		if (s == null) throw new IOException("no input (run it in a terminal)");
 		return s.trim();
 	}
 
 	/** Erases the last n lines (only where the terminal understands it). */
 	static void fold(int n) {
-		if (COLOR) System.out.print("\033[" + n + "A\r\033[J");
+		if (!COLOR || n <= 0) return;
+		System.out.print("\033[" + n + "A\r\033[J");
+		printed -= n;
 	}
 
 	// ---- progress ----

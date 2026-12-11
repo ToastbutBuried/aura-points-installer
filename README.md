@@ -28,18 +28,17 @@ curl -fsSL https://raw.githubusercontent.com/ToastbutBuried/aura-points-installe
 It asks one thing:
 
 ```
-  Aura Points installer  the Aura mod for Minecraft, v5.83.5
-  ──────────────────────────────────────────────────────────
-
   ? What do you want to install?
     1  Join the Aura server           36 mods, recommended
-    2  Join the Aura server + extras  51 mods: Sodium, Iris, maps, JEI, ...
+    2  Join the Aura server + extras  54 mods: Sodium, Iris, maps, JEI, ...
     3  Only Aura Points, NeoForge     the mod + what it needs, for your own worlds
     4  Only Aura Points, Fabric       the same on Fabric (can't join the server)
-  › 1-4, Enter = 1
 ```
 
-then finds your launcher and makes a **new** instance (your other instances are never touched):
+then lets you **Install**, **List the mods** first, or go **Back**. Every mod and version of each option is in
+[MODS.md](MODS.md).
+
+The installer finds your launcher and makes a **new** instance (your other instances are never touched):
 
 | Launcher | You get |
 |---|---|
@@ -91,7 +90,7 @@ No questions: `... | bash -s -- --loader fabric --eula --ram 6G --yes` (also `--
 
 ## More
 
-- [Mods of the Aura server](MODS.md) - every mod and version, for setting it up by hand
+- [What each option installs](MODS.md) - every mod and version, also for setting it up by hand
 - [How to play Aura Points](https://github.com/ToastbutBuried/aura-points#readme) - auras, keys, quests, [datapack hooks](https://github.com/ToastbutBuried/aura-points/blob/main/docs/reference/datapacks.md)
 - [Developing this installer](DEVELOPING.md)
 

@@ -93,31 +93,37 @@ public final class Installer {
 		for (Object o : Json.list(modpack.get("mods"))) all.add(Json.obj(o));
 		long needed = all.stream().filter(m -> "needed".equals(m.get("set"))).count();
 
+		String[] packs = {"join", "extras", "neoforge", "fabric"};
+		String[] labels = {"Join the Aura server", "Join the Aura server + extras", "Only Aura Points, NeoForge", "Only Aura Points, Fabric"};
 		String pack = ARGS.get("pack");
-		if (pack == null) {
-			pack = new String[]{"join", "extras", "neoforge", "fabric"}[Ui.choose("Install", "What do you want to install?",
-					new String[]{"Join the Aura server", (needed + 1) + " mods, recommended"},
-					new String[]{"Join the Aura server + extras", (all.size() + 1) + " mods: Sodium, Iris, maps, JEI, ..."},
-					new String[]{"Only Aura Points, NeoForge", "the mod + what it needs, for your own worlds"},
-					new String[]{"Only Aura Points, Fabric", "the same on Fabric (can't join the server)"}) - 1];
-		} else {
-			Ui.step("Install", pack);
-		}
-
 		Plan plan;
-		if (pack.equals("neoforge") || pack.equals("fabric")) {
-			// the mod alone: Aura Points + its "requires" from latest-<loader>.json
-			Map<String, Object> m = pack.equals("fabric") ? latest("fabric") : neo;
-			List<Map<String, Object>> mods = new ArrayList<>();
-			for (Object o : Json.list(m.get("requires"))) mods.add(Json.obj(o));
-			plan = new Plan(pack.equals("fabric") ? "Aura Points Fabric" : "Aura Points NeoForge",
-					new Loader(pack, Json.str(m.get("minecraft")), Json.str(m.get("loader_version"))), mods, m);
-		} else if (pack.equals("join") || pack.equals("extras")) {
-			boolean extras = pack.equals("extras");
-			List<Map<String, Object>> mods = all.stream().filter(m -> extras || "needed".equals(m.get("set"))).toList();
-			plan = new Plan("Aura Server", new Loader("neoforge", Json.str(modpack.get("minecraft")), Json.str(modpack.get("neoforge"))), mods, neo);
+		if (pack != null) {
+			plan = plan(pack, modpack, all, neo);
+			Ui.step("Install", pack);
 		} else {
-			throw new IllegalArgumentException("--pack must be join, extras, neoforge or fabric");
+			// pick an option, then Install / List the mods / Back
+			while (true) {
+				int mark = Ui.printed;
+				int pick = Ui.choose("Install", "What do you want to install?",
+						new String[]{labels[0], (needed + 1) + " mods, recommended"},
+						new String[]{labels[1], (all.size() + 1) + " mods: Sodium, Iris, maps, JEI, ..."},
+						new String[]{labels[2], "the mod + what it needs, for your own worlds"},
+						new String[]{labels[3], "the same on Fabric (can't join the server)"});
+				pack = packs[pick - 1];
+				plan = plan(pack, modpack, all, neo);
+				int next;
+				while ((next = Ui.choose("Next", labels[pick - 1] + ": " + (plan.mods().size() + 1) + " mods",
+						new String[]{"Install", null}, new String[]{"List the mods", "see what it installs"},
+						new String[]{"Back", "pick something else"})) == 2) {
+					Ui.fold(1); // the "Next  List the mods" line
+					printMods(plan);
+				}
+				if (next == 1) {
+					Ui.fold(1); // "Next  Install" says nothing new
+					break;
+				}
+				Ui.fold(Ui.printed - mark); // Back: as if never picked
+			}
 		}
 		String name = cleanName(ARGS.getOrDefault("name", plan.name()), plan.name());
 
@@ -129,6 +135,59 @@ public final class Installer {
 		} finally {
 			deleteTree(stage);
 		}
+	}
+
+	static Plan plan(String pack, Map<String, Object> modpack, List<Map<String, Object>> all, Map<String, Object> neo) throws Exception {
+		if (pack.equals("neoforge") || pack.equals("fabric")) {
+			// the mod alone: Aura Points + its "requires" from latest-<loader>.json
+			Map<String, Object> m = pack.equals("fabric") ? latest("fabric") : neo;
+			List<Map<String, Object>> mods = new ArrayList<>();
+			for (Object o : Json.list(m.get("requires"))) mods.add(Json.obj(o));
+			return new Plan(pack.equals("fabric") ? "Aura Points Fabric" : "Aura Points NeoForge",
+					new Loader(pack, Json.str(m.get("minecraft")), Json.str(m.get("loader_version"))), mods, m);
+		}
+		if (pack.equals("join") || pack.equals("extras")) {
+			boolean extras = pack.equals("extras");
+			List<Map<String, Object>> mods = all.stream().filter(m -> extras || "needed".equals(m.get("set"))).toList();
+			return new Plan("Aura Server", new Loader("neoforge", Json.str(modpack.get("minecraft")), Json.str(modpack.get("neoforge"))), mods, neo);
+		}
+		throw new IllegalArgumentException("--pack must be join, extras, neoforge or fabric");
+	}
+
+	/** The mods a plan installs: needed and extras as wrapped "A · B · C" groups. */
+	static void printMods(Plan plan) {
+		List<String> base = new ArrayList<>(), extra = new ArrayList<>();
+		base.add("Aura Points " + plan.aura().get("version"));
+		for (Map<String, Object> m : plan.mods()) ("server".equals(m.get("set")) ? extra : base).add(Json.str(m.get("name")));
+		Ui.out("");
+		Ui.out("    " + Ui.bold(plan.loader().label() + ", Minecraft " + plan.loader().mc()));
+		group(extra.isEmpty() ? "Mods" : "Needed", base);
+		if (!extra.isEmpty()) group("Extras", extra);
+		Ui.out("    " + Ui.dim("Versions: github.com/ToastbutBuried/aura-points-installer/blob/main/MODS.md"));
+		Ui.out("");
+	}
+
+	static void group(String title, List<String> names) {
+		Ui.out("");
+		Ui.out("    " + Ui.cyan(title + " (" + names.size() + ")"));
+		String sep = " " + Ui.DOT + " ";
+		StringBuilder line = new StringBuilder();
+		int len = 0;
+		for (int i = 0; i < names.size(); i++) {
+			String n = names.get(i) + (i + 1 < names.size() ? sep.stripTrailing() : "");
+			if (len > 0 && len + 1 + n.length() > 72) {
+				Ui.out("    " + line);
+				line.setLength(0);
+				len = 0;
+			}
+			if (len > 0) {
+				line.append(' ');
+				len++;
+			}
+			line.append(n);
+			len += n.length();
+		}
+		if (len > 0) Ui.out("    " + line);
 	}
 
 	/** One launcher: that one. Several: ask (Prism first). None: a folder. */
@@ -163,26 +222,49 @@ public final class Installer {
 		return Json.obj(Json.parse(Net.text((base.endsWith("/") ? base : base + "/") + "latest-" + loader + ".json")));
 	}
 
-	/** MODS.md: every mod of the server's modpack, made by build.sh. */
+	/** MODS.md: what every installer option puts in, made by build.sh from modpack-neoforge.json and requires-*.json. */
 	static void listMods() throws Exception {
 		Map<String, Object> pack = Json.obj(Json.parse(Net.text(ARGS.getOrDefault("modpack", "modpack-neoforge.json"))));
-		StringBuilder b = new StringBuilder("# Mods of the Aura server\n\n<!-- made by build.sh from modpack-neoforge.json - edit that file, not this one -->\n\n");
-		b.append("Minecraft **").append(pack.get("minecraft")).append("**, NeoForge **").append(pack.get("neoforge")).append("**. ");
-		b.append("The installer sets all of this up. By hand: use these exact versions - a different version of a mod that adds ");
-		b.append("blocks or items can stop you from joining.\n");
-		for (String[] set : new String[][]{{"needed", "Needed to join"}, {"server", "Extras (option 2 in the installer)"}}) {
-			b.append("\n## ").append(set[1]).append("\n\n| Mod | File |\n|---|---|\n");
-			if (set[0].equals("needed")) b.append("| Aura Points | newest [release](https://github.com/ToastbutBuried/aura-points/releases) (updates itself) |\n");
+		StringBuilder b = new StringBuilder("# What the installer installs\n\n");
+		b.append("<!-- made by build.sh from modpack-neoforge.json and requires-*.json - edit those, not this file -->\n\n");
+		b.append("Every option also installs the newest Aura Points ([releases](https://github.com/ToastbutBuried/aura-points/releases)). ");
+		b.append("All downloads come from the mods' official pages and are checked against these checksums.\n\n");
+		b.append("| Option | Loader | Mods |\n|---|---|---|\n");
+		long needed = Json.list(pack.get("mods")).stream().filter(o -> "needed".equals(Json.obj(o).get("set"))).count();
+		int all = Json.list(pack.get("mods")).size();
+		String neo = "NeoForge " + pack.get("neoforge");
+		b.append("| 1 [Join the Aura server](#1-join-the-aura-server) | ").append(neo).append(" | ").append(needed + 1).append(" |\n");
+		b.append("| 2 [Join the Aura server + extras](#2-extras) | ").append(neo).append(" | ").append(all + 1).append(" |\n");
+		b.append("| 3 [Only Aura Points, NeoForge](#3-only-aura-points-neoforge) | NeoForge | ").append(reqCount("neoforge") + 1).append(" |\n");
+		b.append("| 4 [Only Aura Points, Fabric](#4-only-aura-points-fabric) | Fabric | ").append(reqCount("fabric") + 1).append(" |\n");
+		b.append("\nMinecraft **").append(pack.get("minecraft")).append("** for all of them. Setting the server pack up by hand: use these exact ");
+		b.append("versions - a different version of a mod that adds blocks or items can stop you from joining.\n");
+		for (String[] set : new String[][]{{"needed", "1. Join the Aura server", ""}, {"server", "2. Extras", "Option 2 = everything in 1 plus these."}}) {
+			b.append("\n## ").append(set[1]).append("\n\n");
+			if (!set[2].isEmpty()) b.append(set[2]).append("\n\n");
+			b.append("| Mod | File |\n|---|---|\n");
 			for (Object o : Json.list(pack.get("mods"))) {
 				Map<String, Object> m = Json.obj(o);
 				if (!set[0].equals(m.get("set"))) continue;
-				b.append("| ").append(m.get("name")).append(" | `").append(m.get("file")).append('`');
+				b.append("| [").append(m.get("name")).append("](").append(m.get("url")).append(") | `").append(m.get("file")).append('`');
 				if (m.get("note") != null) b.append(" - ").append(m.get("note"));
 				b.append(" |\n");
 			}
 		}
-		b.append("\nServer-only (not needed on your side): NeoEssentials, Root Companion, InvHistory, ServerCore, spark, squaremap, SkinRestorer, Biome Replacer.\n");
+		for (String[] l : new String[][]{{"neoforge", "3. Only Aura Points, NeoForge"}, {"fabric", "4. Only Aura Points, Fabric"}}) {
+			b.append("\n## ").append(l[1]).append("\n\nWhat Aura Points needs to run (`requires-").append(l[0]).append(".json`):\n\n| Mod | File | Side |\n|---|---|---|\n");
+			for (Object o : Json.list(Json.parse(Files.readString(Path.of("requires-" + l[0] + ".json"))))) {
+				Map<String, Object> m = Json.obj(o);
+				b.append("| [").append(m.get("name")).append("](").append(m.get("url")).append(") | `").append(m.get("file")).append("` | ")
+						.append("client".equals(m.get("side")) ? "client only" : "client + server").append(" |\n");
+			}
+		}
+		b.append("\nOn the server only (not needed on your side): NeoEssentials, Root Companion, InvHistory, ServerCore, spark, squaremap, SkinRestorer, Biome Replacer.\n");
 		System.out.print(b);
+	}
+
+	static int reqCount(String loader) throws IOException {
+		return Json.list(Json.parse(Files.readString(Path.of("requires-" + loader + ".json")))).size();
 	}
 
 	// ---------------------------------------------------------------

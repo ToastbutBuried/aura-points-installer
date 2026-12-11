@@ -347,12 +347,30 @@
       "set": "server"
     },
     {
+      "name": "Entity Culling",
+      "file": "entityculling-neoforge-1.11.2-mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/8w8FfUPs/entityculling-neoforge-1.11.2-mc1.21.1.jar",
+      "sha1": "2f723582d44b60b41d701a797846eaa45a3fef58",
+      "sha512": "dbb40066796ea54bfe902251ccbe743770e3fa9da555fa762da56b3f0427d4a24d3790a8c224519955185a8d1e17fbad462cd314c3acb998b9fc2c8fec257f7a",
+      "size": 1510018,
+      "set": "server"
+    },
+    {
       "name": "FerriteCore",
       "file": "ferritecore-7.0.3-neoforge.jar",
       "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/x7kQWVju/ferritecore-7.0.3-neoforge.jar",
       "sha1": "9563692efb708b6b568df27a01ec52f6311928ef",
       "sha512": "19af89a2075bb10a63884fa853ebf84b02c79dc3242430ecdad056fd764fdcde367a7303276b329df01b0736e2ef264c5d80c7dc92c6aebd244f556a230bb417",
       "size": 121559,
+      "set": "server"
+    },
+    {
+      "name": "ImmediatelyFast",
+      "file": "ImmediatelyFast-NeoForge-1.6.14+1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/OUpXxw4n/ImmediatelyFast-NeoForge-1.6.14%2B1.21.1.jar",
+      "sha1": "fee59af2f39c66d09c4c09f441c799e76af70f97",
+      "sha512": "7d1c2e6ce306f4bb9aa155f64ba87732dc2443d57fde249467a99e0ed90fec89a706252888b97f882efbc55d6044971519db704125f27ae53cd9ae40424f9b2c",
+      "size": 365195,
       "set": "server"
     },
     {
@@ -398,6 +416,15 @@
       "sha1": "1fe7f8b4176e86507cc8ed5460b6acdd3dac5529",
       "sha512": "da13fa15b2c96a74a7d5f8ea94ea404c96237b97d52c9a77e7e34ac918d28c40760a68cf3897691b317d5119ab9b85035142c3624108b13dda3516c340b96131",
       "size": 604333,
+      "set": "server"
+    },
+    {
+      "name": "More Culling",
+      "file": "moreculling-neoforge-1.21.1-1.0.10.jar",
+      "url": "https://cdn.modrinth.com/data/51shyZVL/versions/5M4T2FfG/moreculling-neoforge-1.21.1-1.0.10.jar",
+      "sha1": "7e2d906031fdba883649eef6ef48a4dbdbb0f6cf",
+      "sha512": "64b6d1c71b7251915a35d93ddfb2a0a44851c9962b081fc8a7bb9458a19cb1ce6efb8eeef447bb7217c67010ed7e903d2bed8ed6d166053cacc3f8fb6d2df3d4",
+      "size": 335699,
       "set": "server"
     },
     {
