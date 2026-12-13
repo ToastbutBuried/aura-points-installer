@@ -4,6 +4,7 @@
 install-windows.bat  install.ps1      Windows: find/download Java, run aura-installer.jar
 install.sh                            Linux/macOS (players, and servers with --server)
 install-server.sh                     shortcut for install.sh --server
+add-updater.sh  add-updater.ps1       add or update the updater in an existing Prism/MultiMC instance
 aura-installer.jar  aura-updater.jar  built jars - committed, the scripts and instances download them from here
 modpack-neoforge.json                 the server's mods: name, file, url, sha1/sha512, set needed|server, optional note
 requires-neoforge.json  -fabric.json  mods Aura Points needs; publish.sh copies them into the update manifests

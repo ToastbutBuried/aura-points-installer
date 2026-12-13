@@ -68,6 +68,21 @@ slow: the game just starts with the version you have.
 <details>
 <summary>Turn on updates for an instance you made yourself</summary>
 
+For Prism Launcher / MultiMC. Close the launcher, run one of these, pick the instance. Running it again later
+updates the updater itself.
+
+Windows (PowerShell):
+```powershell
+irm https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/add-updater.ps1 | iex
+```
+
+macOS / Linux:
+```bash
+curl -fsSL https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/add-updater.sh | bash
+```
+
+Or by hand:
+
 1. Put [`aura-updater.jar`](https://github.com/ToastbutBuried/aura-points-installer/raw/main/aura-updater.jar) in the
    instance folder (right-click the instance -> **Folder**; next to `instance.cfg`).
 2. Right-click the instance -> **Edit** -> **Settings** -> **Custom commands**, tick it, and set **Pre-launch command** to:
