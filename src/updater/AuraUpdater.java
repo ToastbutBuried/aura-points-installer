@@ -30,6 +30,9 @@ import java.util.zip.ZipFile;
  * 4. Downloads it, checks the SHA-256, puts it in, then removes every other copy of the mod. Mods Aura Points
  *    needs that are missing are added; mods that are there in any version are never touched.
  *
+ * 5. Tells the player when this updater itself is outdated (manifest "updater_version"), and - only if they said
+ *    yes - sends new Minecraft crash reports, cleaned, to the manifest's "crash_webhook" (see CrashReports).
+ *
  * It never stops the game from starting: every problem is only printed, the exit code is always 0, and a
  * watchdog ends it after WATCHDOG_SECONDS (the time the question window is open doesn't count).
  *
@@ -43,7 +46,11 @@ import java.util.zip.ZipFile;
  */
 public final class AuraUpdater {
 
+	/** This updater's own version. Bump it on every change: build.sh puts it in the jar, publish.sh into the manifests
+	 * ("updater_version"), and older updaters then show the "your updater is outdated" notice. yyyy.mm.dd[.n] */
+	static final String VERSION = "2026.12.13";
 	static final String MANIFESTS = "https://raw.githubusercontent.com/ToastbutBuried/aura-points/main/";
+	static final String UPDATER_URL = "https://github.com/ToastbutBuried/aura-points-installer/raw/main/aura-updater.jar";
 	static final int WATCHDOG_SECONDS = 45;
 	/** The question window closes by itself (= "No") after this long. */
 	static final int ASK_SECONDS = 120;
@@ -52,8 +59,12 @@ public final class AuraUpdater {
 
 	static volatile Path mods;
 	static volatile long deadline;
-	static String loader;
-	static boolean server, noAsk;
+	static volatile String loader;
+	static volatile boolean server, noAsk;
+	/** The Discord webhook for crash reports, from the manifest's "crash_webhook"; null = don't send. */
+	static volatile String webhook;
+	/** The newest updater version, from the manifest's "updater_version"; null = unknown. */
+	static volatile String latestUpdater;
 	/** Running inside the game (Java agent): never exit or halt. */
 	static volatile boolean agent;
 	/** Agent mode gave up waiting: the update must not touch the mods folder any more. */
@@ -76,6 +87,7 @@ public final class AuraUpdater {
 						+ ") - starting with the jar you have");
 				cleanTmp();
 			}
+			crashReports();
 		}, "aura-updater");
 		worker.setDaemon(true);
 		worker.start();
@@ -87,6 +99,20 @@ public final class AuraUpdater {
 		if (worker.isAlive()) {
 			abandoned = true;
 			log("took too long - skipped, starting with the jar you have");
+		}
+	}
+
+	/** After the update: the "updater outdated" notice, then opt-in crash reports. Never throws. */
+	static void crashReports() {
+		try {
+			updaterNotice();
+		} catch (Throwable t) {
+			log("updater notice skipped (" + t.getClass().getSimpleName() + ")");
+		}
+		try {
+			CrashReports.run();
+		} catch (Throwable t) {
+			log("crash reports skipped (" + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage()) + ")");
 		}
 	}
 
@@ -135,6 +161,7 @@ public final class AuraUpdater {
 					+ ") - starting with the jar you have");
 			cleanTmp();
 		}
+		crashReports();
 		System.exit(0);
 	}
 
@@ -155,6 +182,10 @@ public final class AuraUpdater {
 		String version = field(json, "version"), file = field(json, "file"), url = field(json, "url"), sha = field(json, "sha256");
 		String forLoader = optField(json, "loader");
 		if (forLoader != null && !forLoader.equals(loader)) throw new IllegalStateException("that manifest is for " + forLoader + ", this instance is " + loader);
+		String upd = optField(json, "updater_version");
+		latestUpdater = upd != null && upd.matches("\\d+(\\.\\d+){0,4}") ? upd : null;
+		String hook = optField(json, "crash_webhook");
+		webhook = hook != null && (CrashReports.WEBHOOK.matcher(hook).matches() || hook.startsWith("http://127.0.0.1:")) ? hook : null;
 		if (!file.matches("aura-points-[A-Za-z0-9.+_-]+\\.jar")) throw new IllegalStateException("odd file name in the manifest: " + file);
 		if (!sha.matches("[0-9a-fA-F]{64}")) throw new IllegalStateException("odd checksum in the manifest");
 		if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1")) throw new IllegalStateException("download url must be https");
@@ -194,6 +225,49 @@ public final class AuraUpdater {
 		ensureRequired(http, json);
 	}
 
+	// ---- the updater itself ----
+
+	/**
+	 * The updater can't replace itself (Windows locks a running jar), so when the manifest names a newer one it says
+	 * so: always in the log, and once per new version in a window with Download / Open its folder.
+	 */
+	static void updaterNotice() throws Exception {
+		String latest = latestUpdater;
+		if (latest == null || compareVersions(latest, VERSION) <= 0 || abandoned) return;
+		Path jar = ownJar();
+		log("this updater is outdated (" + VERSION + ", newest " + latest + ") - get the new one: " + UPDATER_URL
+				+ (jar != null ? " and put it in place of " + jar : ""));
+		if (server || noAsk || java.awt.GraphicsEnvironment.isHeadless()) return;
+		if (latest.equals(settings().get("updater.notified"))) return;
+		extendDeadline(UpdateDialog.NOTICE_SECONDS + WATCHDOG_SECONDS);
+		try {
+			UpdateDialog.updaterNotice(VERSION, latest, jar, UPDATER_URL, UpdateDialog.NOTICE_SECONDS);
+		} finally {
+			extendDeadline(WATCHDOG_SECONDS);
+		}
+		saveSetting("updater.notified", latest);
+	}
+
+	/** The jar this runs from, or null (run from classes). */
+	static Path ownJar() {
+		try {
+			Path jar = Path.of(AuraUpdater.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+			return Files.isRegularFile(jar) ? jar : null;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/** Dotted number versions: 2026.12.13 < 2026.12.13.1 < 2026.12.14. */
+	static int compareVersions(String a, String b) {
+		String[] x = a.split("\\."), y = b.split("\\.");
+		for (int i = 0; i < Math.max(x.length, y.length); i++) {
+			long p = i < x.length ? Long.parseLong(x[i]) : 0, q = i < y.length ? Long.parseLong(y[i]) : 0;
+			if (p != q) return Long.compare(p, q);
+		}
+		return 0;
+	}
+
 	// ---- asking ----
 
 	/** Whether to install the new version: asks unless this is a server, has no screen, or the player said "don't ask again". */
@@ -202,7 +276,15 @@ public final class AuraUpdater {
 		if (java.awt.GraphicsEnvironment.isHeadless()) return true;
 		extendDeadline(ASK_SECONDS + WATCHDOG_SECONDS);
 		try {
-			int answer = UpdateDialog.ask(version, have, ASK_SECONDS);
+			// the crash report box only when there is somewhere to send them; ticked if the player said yes before
+			boolean crashOn = "true".equalsIgnoreCase(settings().get("crashreports"));
+			UpdateDialog.Answer a = UpdateDialog.ask(version, have, ASK_SECONDS, webhook != null ? crashOn : null);
+			int answer = a.answer();
+			// saved only when changed: leaving it unticked keeps "not decided", so the crash question can still come
+			if (a.crash() != null && a.crash() != crashOn) {
+				saveSetting("crashreports", Boolean.toString(a.crash()));
+				log(a.crash() ? "crash reports on" : "crash reports off");
+			}
 			if (answer == UpdateDialog.YES_ALWAYS) {
 				saveAskEnabled(false);
 				log("you picked \"don't ask again\" - from now on updates install by themselves (delete "
@@ -219,32 +301,50 @@ public final class AuraUpdater {
 
 	/** aura-updater.properties next to the updater jar (the Prism instance folder), else next to the mods folder. */
 	static Path settingsFile() {
-		try {
-			Path jar = Path.of(AuraUpdater.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-			if (Files.isRegularFile(jar) && jar.getParent() != null) return jar.getParent().resolve(SETTINGS);
-		} catch (Exception ignored) {
-			// fall back below
-		}
+		Path jar = ownJar();
+		if (jar != null && jar.getParent() != null) return jar.getParent().resolve(SETTINGS);
 		Path parent = mods.getParent();
 		return (parent != null ? parent : mods).resolve(SETTINGS);
 	}
 
 	static boolean askEnabled() {
-		try {
-			Path f = settingsFile();
-			if (!Files.isRegularFile(f)) return true;
-			for (String line : Files.readAllLines(f)) {
-				if (line.trim().replace(" ", "").equalsIgnoreCase("ask=false")) return false;
-			}
-		} catch (Exception ignored) {
-			// ask
-		}
-		return true;
+		return !"false".equalsIgnoreCase(settings().get("ask"));
 	}
 
 	static void saveAskEnabled(boolean ask) {
+		saveSetting("ask", Boolean.toString(ask));
+	}
+
+	/** aura-updater.properties as key=value pairs (missing or unreadable file = none). */
+	static synchronized java.util.Map<String, String> settings() {
+		java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
 		try {
-			Files.writeString(settingsFile(), "# Aura Points updater. ask=false: install new versions without asking. Delete this file to be asked again.\nask=" + ask + "\n");
+			Path f = settingsFile();
+			if (!Files.isRegularFile(f)) return m;
+			for (String line : Files.readAllLines(f)) {
+				String t = line.trim();
+				int eq = t.indexOf('=');
+				if (t.startsWith("#") || eq <= 0) continue;
+				m.put(t.substring(0, eq).trim(), t.substring(eq + 1).trim());
+			}
+		} catch (Exception ignored) {
+			// none
+		}
+		return m;
+	}
+
+	/** Sets one key in aura-updater.properties and keeps the others. */
+	static synchronized void saveSetting(String key, String value) {
+		java.util.Map<String, String> m = settings();
+		m.put(key, value);
+		StringBuilder b = new StringBuilder("""
+				# Aura Points updater. Delete this file to be asked everything again.
+				# ask=false: install new versions without asking.
+				# crashreports=true: send Minecraft crash reports to Toast (cleaned first, copies in aura-crash-sent/). false: never ask.
+				""");
+		m.forEach((k, v) -> b.append(k).append('=').append(v).append('\n'));
+		try {
+			Files.writeString(settingsFile(), b);
 		} catch (Exception e) {
 			log("couldn't save that choice (" + e.getMessage() + ")");
 		}

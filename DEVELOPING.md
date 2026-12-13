@@ -12,7 +12,8 @@ MODS.md                               what each installer option installs - made
 publish.sh                            release step, run by the mod's tools/deploy.sh
 src/common/ModJar.java                reading mod ids/versions out of jars (both jars)
 src/installer/                        Installer (flow), Ui (terminal look), Launchers, ServerSetup, Net, Json
-src/updater/                          AuraUpdater (pre-launch updater), UpdateDialog (the update window)
+src/updater/                          AuraUpdater (pre-launch updater), UpdateDialog (its windows), CrashReports
+crash-webhook.txt                     git-ignored: the Discord webhook publish.sh puts in the manifests
 ```
 
 Keep these paths: friends' scripts, instances and old installers use the raw GitHub URLs.
@@ -62,6 +63,18 @@ a window (No / Yes / Yes, don't ask again -> `ask=false` in `aura-updater.proper
 `--yes`, no screen and an empty folder skip the question. The window closes as No after 2 minutes. New jar in first,
 then every other copy out (by name `aura-points-*` or mod id). Missing `requires` are added, never replaced. Never
 blocks a launch: exit code always 0, a 45 s watchdog (paused while the window is open).
+
+After the update step (`AuraUpdater.crashReports()`, never fails the launch):
+- **Updater outdated**: `AuraUpdater.VERSION` (yyyy.mm.dd[.n]) - **bump it on every updater change**; build.sh puts it
+  in the jar manifest (`Implementation-Version`), publish.sh reads it from the jar on origin/main into the manifests'
+  `updater_version`. Older updaters log it every launch and show a window once per new version (`updater.notified=`).
+- **Crash reports** (`CrashReports`, opt-in): webhook = manifest `crash_webhook` (from the git-ignored
+  `crash-webhook.txt`; delete/replace the webhook in Discord and run `./publish.sh --manifests-only` to rotate it;
+  no field = off). Settings: `crashreports=true|false|missing (ask)`, `crash.last`, `install`. New
+  `crash-reports/crash-*.txt` (newer than crash.last, max 7 days back), cleaned by `CrashReports.clean`, max 3 per
+  launch in 6 s, oldest first, one multipart post each (embed + report file), copy in `aura-crash-sent/`.
+  Servers / `--yes` / no screen never ask; they send only with `crashreports=true` set by hand.
+- `./publish.sh --manifests-only` refreshes both fields in the current manifests without a release.
 
 Test against a local manifest: serve a folder with `latest-neoforge.json` (url `http://127.0.0.1:<port>/...`) via
 `python3 -m http.server`, then `java -jar aura-updater.jar <mods> http://127.0.0.1:<port>/`.

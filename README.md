@@ -65,6 +65,17 @@ When a new Aura Points is out, a small window asks before the game starts:
 delete `aura-updater.properties` (next to `aura-updater.jar`) to be asked again. Offline, GitHub down, or anything
 slow: the game just starts with the version you have.
 
+**Crash reports (optional, off until you say yes).** The update window has a box *Send crash reports to Toast*, and
+after a crash the next start asks *Minecraft crashed last time - send the report?* (`Never` `No` `Yes` `Always`,
+with *Show report* to read exactly what would go out). If you say yes, the crash report is sent to Toast through
+Discord with player names, world names, your user folder name, IP/server addresses, e-mails and login tokens removed;
+your logs, chat, screenshots and worlds are never sent. A copy of each report sent is kept in `aura-crash-sent/` next
+to `aura-updater.jar`. Turn it off: untick the box, or `crashreports=false` in `aura-updater.properties`.
+
+**Old updater?** The updater can't replace itself. When a newer one is out, it tells you once in a small window
+(*Download new updater* / *Open its folder*): put the new `aura-updater.jar` in place of the old one while the game
+is running or closed. For Prism/MultiMC, running the add-updater line below again does the same.
+
 ## Already have an instance? Add auto-updates to it
 
 This makes your own instance ask you before it starts whenever a new Aura Points is out.
