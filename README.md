@@ -65,23 +65,37 @@ When a new Aura Points is out, a small window asks before the game starts:
 delete `aura-updater.properties` (next to `aura-updater.jar`) to be asked again. Offline, GitHub down, or anything
 slow: the game just starts with the version you have.
 
+## Already have an instance? Add auto-updates to it
+
+This makes your own instance ask you before it starts whenever a new Aura Points is out.
+It works with **Prism Launcher** and **MultiMC**.
+
+1. **Close the launcher** completely.
+2. **Open a terminal.**
+   Windows: press the Windows key, type `PowerShell`, press Enter. macOS / Linux: open **Terminal**.
+3. **Paste the line for your system** and press Enter.
+
+   Windows:
+   ```powershell
+   irm https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/add-updater.ps1 | iex
+   ```
+   macOS / Linux:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/add-updater.sh | bash
+   ```
+4. **Type the number** of your instance and press Enter. The ones with Aura Points are marked.
+5. **Open the launcher** and start the game as usual.
+
+You only do this once per instance. Running it again gets you the newest updater.
+
+**If it says**
+- *Close Prism Launcher / MultiMC first* - the launcher is still open. Close it and paste the line again.
+- *already has its own pre-launch command* - the instance already runs something before starting, so nothing was
+  changed. Use the steps by hand below if you want to replace it.
+- *No Prism/MultiMC instances found* - this only works with those two launchers.
+
 <details>
-<summary>Turn on updates for an instance you made yourself</summary>
-
-For Prism Launcher / MultiMC. Close the launcher, run one of these, pick the instance. Running it again later
-updates the updater itself.
-
-Windows (PowerShell):
-```powershell
-irm https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/add-updater.ps1 | iex
-```
-
-macOS / Linux:
-```bash
-curl -fsSL https://raw.githubusercontent.com/ToastbutBuried/aura-points-installer/main/add-updater.sh | bash
-```
-
-Or by hand:
+<summary>Do it by hand instead</summary>
 
 1. Put [`aura-updater.jar`](https://github.com/ToastbutBuried/aura-points-installer/raw/main/aura-updater.jar) in the
    instance folder (right-click the instance -> **Folder**; next to `instance.cfg`).
