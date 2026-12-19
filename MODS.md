@@ -50,7 +50,7 @@ Minecraft **1.21.1** for all of them. Setting the server pack up by hand: use th
 | [Sophisticated Storage Create Integration](https://cdn.modrinth.com/data/MJ0hdevs/versions/vC5Xhg1p/sophisticatedstoragecreateintegration-1.21.1-0.1.22.238.jar) | `sophisticatedstoragecreateintegration-1.21.1-0.1.22.238.jar` |
 | [Two Players One Horse](https://cdn.modrinth.com/data/c89BhsB1/versions/cTpecyBB/twoplayersonehorse-neoforge-1.21.1-1.0.2.jar) | `twoplayersonehorse-neoforge-1.21.1-1.0.2.jar` |
 | [Vanilla Backport](https://cdn.modrinth.com/data/6xwxDTgf/versions/rUSWdBok/VanillaBackport-neoforge-1.21.1-1.1.7.10.jar) | `VanillaBackport-neoforge-1.21.1-1.1.7.10.jar` |
-| [VeinMiner](https://cdn.modrinth.com/data/OhduvhIc/versions/syKekkIm/veinminer-neoforge-2.11.2%2B1.21.1.jar) | `veinminer-neoforge-2.11.2+1.21.1.jar` |
+| [VeinMiner](https://cdn.modrinth.com/data/OhduvhIc/versions/hVrwHlYt/veinminer-neoforge-2.14.1%2B1.21.1.jar) | `veinminer-neoforge-2.14.1+1.21.1.jar` |
 | [YetAnotherConfigLib (YACL)](https://cdn.modrinth.com/data/1eAoo2KR/versions/7TVdVtxF/yet_another_config_lib_v3-3.8.2%2B1.21.1-neoforge.jar) | `yet_another_config_lib_v3-3.8.2+1.21.1-neoforge.jar` |
 
 ## 2. Extras
