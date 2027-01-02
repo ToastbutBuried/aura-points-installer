@@ -37,7 +37,7 @@ Minecraft **1.21.1** for all of them. Setting the server pack up by hand: use th
 | [Kotlin for Forge](https://cdn.modrinth.com/data/ordsPcFz/versions/uhJhCT7X/kotlinforforge-5.12.0-all.jar) | `kotlinforforge-5.12.0-all.jar` |
 | [KotlinLangForge](https://cdn.modrinth.com/data/1vrSzlao/versions/rrWKXl0p/KotlinLangForge-2.15.0-k2.4.21-3.0%2Bneoforge.jar) | `KotlinLangForge-2.15.0-k2.4.21-3.0+neoforge.jar` |
 | [Platform](https://cdn.modrinth.com/data/i6fiqm5y/versions/v7P0nBi2/Platform-neoforge-1.21.1-1.3.3.jar) | `Platform-neoforge-1.21.1-1.3.3.jar` |
-| [playerAnimator](https://cdn.modrinth.com/data/gedNE4y2/versions/HJZB6bmA/player-animation-lib-forge-2.0.4%2B1.21.1.jar) | `player-animation-lib-forge-2.0.4+1.21.1.jar` |
+| [Player Animation Library](https://cdn.modrinth.com/data/ha1mEyJS/versions/ohz9nn2P/PlayerAnimationLibNeoforge-1.1.7%2Bmc.1.21.1.jar) | `PlayerAnimationLibNeoforge-1.1.7+mc.1.21.1.jar` |
 | [Pufferfish's Attributes](https://cdn.modrinth.com/data/FCFcFw09/versions/ZySEqrUb/puffish_attributes-0.8.3-1.21-neoforge.jar) | `puffish_attributes-0.8.3-1.21-neoforge.jar` |
 | [Pufferfish's Skills](https://cdn.modrinth.com/data/hqQqvaa4/versions/uqAz8XFU/puffish_skills-0.19.1-1.21-neoforge.jar) | `puffish_skills-0.19.1-1.21-neoforge.jar` |
 | [RightClickHarvest](https://cdn.modrinth.com/data/Cnejf5xM/versions/djt0zS53/rightclickharvest-neoforge-4.6.1%2B1.21.1.jar) | `rightclickharvest-neoforge-4.6.1+1.21.1.jar` |
@@ -87,7 +87,7 @@ What Aura Points needs to run (`requires-neoforge.json`):
 | [GeckoLib](https://cdn.modrinth.com/data/8BmcQJ2H/versions/Grwn5rUB/geckolib-neoforge-1.21.1-4.9.3.jar) | `geckolib-neoforge-1.21.1-4.9.3.jar` | client + server |
 | [Pufferfish's Skills](https://cdn.modrinth.com/data/hqQqvaa4/versions/uqAz8XFU/puffish_skills-0.19.1-1.21-neoforge.jar) | `puffish_skills-0.19.1-1.21-neoforge.jar` | client + server |
 | [Pufferfish's Attributes](https://cdn.modrinth.com/data/FCFcFw09/versions/ZySEqrUb/puffish_attributes-0.8.3-1.21-neoforge.jar) | `puffish_attributes-0.8.3-1.21-neoforge.jar` | client + server |
-| [Player Animator](https://cdn.modrinth.com/data/gedNE4y2/versions/HJZB6bmA/player-animation-lib-forge-2.0.4%2B1.21.1.jar) | `player-animation-lib-forge-2.0.4+1.21.1.jar` | client only |
+| [Player Animation Library](https://cdn.modrinth.com/data/ha1mEyJS/versions/ohz9nn2P/PlayerAnimationLibNeoforge-1.1.7%2Bmc.1.21.1.jar) | `PlayerAnimationLibNeoforge-1.1.7+mc.1.21.1.jar` | client only |
 
 ## 4. Only Aura Points, Fabric
 

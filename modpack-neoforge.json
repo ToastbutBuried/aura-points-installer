@@ -185,12 +185,12 @@
       "set": "needed"
     },
     {
-      "name": "playerAnimator",
-      "file": "player-animation-lib-forge-2.0.4+1.21.1.jar",
-      "url": "https://cdn.modrinth.com/data/gedNE4y2/versions/HJZB6bmA/player-animation-lib-forge-2.0.4%2B1.21.1.jar",
-      "sha1": "05be8ddcc78532b9a5520c718edc6c971cd0057c",
-      "sha512": "fc00450fb6c95ec1779021bdc726122dacb5915c6baddaacc981cd221b01b8db35f2a0dfde5d6fa6766d877266dc82f58854f571ea53cc5c4d468b80e1548a5f",
-      "size": 203149,
+      "name": "Player Animation Library",
+      "file": "PlayerAnimationLibNeoforge-1.1.7+mc.1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/ha1mEyJS/versions/ohz9nn2P/PlayerAnimationLibNeoforge-1.1.7%2Bmc.1.21.1.jar",
+      "sha1": "1acc6b8ebba80d29bb6de864d8e3a9576251dc9d",
+      "sha512": "a7dd0fc4042799a3e5c537c21bd32fc8bd4b74212df64c74712fe0aa5418bef27257900dd7aa1297c6f28b45f36a77c7e7118e4704d7adc03d89b7893db743b4",
+      "size": 1157606,
       "set": "needed"
     },
     {
